@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Lineup poses contact sheet</title>
+<style>
+  body { margin: 0; background: #222; color: #ddd; font: 13px system-ui; }
+  #grid { display: grid; grid-template-columns: repeat(5, 240px); gap: 8px; padding: 8px; }
+  figure { margin: 0; background: #444; }
+  svg { width: 240px; height: 320px; display: block; }
+  figcaption { padding: 2px 6px 6px; }
+</style>
+<div id="grid"></div>
+<script type="module">
+  import { POSES, renderPose } from './index.js';
+  document.getElementById('grid').innerHTML = POSES.map((p) =>
+    `<figure>${renderPose(p.id)}<figcaption>${p.name} (${p.category})</figcaption></figure>`).join('');
+</script>

@@ -1,0 +1,144 @@
+import { LOOKS, BORDERS, DEFAULT_SETTINGS, createEditor } from './film/index.js';
+
+const PREVIEW_MAX = 1280;
+const JPEG_QUALITY = 0.93;
+// iPhone Safari refuses canvases above about 16.7 megapixels, so imports are scaled to fit.
+const EXPORT_MAX = 4032;
+const FILM_START = { grain: 0.25, halation: 0.2 };
+const URL_LIFETIME_MS = 10_000;
+
+const SLIDERS = {
+  Light: [['exposure', 'Exposure'], ['contrast', 'Contrast'], ['highlights', 'Highlights'], ['shadows', 'Shadows'], ['whites', 'Whites'], ['blacks', 'Blacks'], ['fade', 'Fade']],
+  Color: [['temperature', 'Warmth'], ['tint', 'Tint'], ['saturation', 'Saturation']],
+  Effects: [['grain', 'Grain'], ['halation', 'Halation'], ['glow', 'Glow'], ['leak', 'Light leak'], ['dust', 'Dust'], ['vignette', 'Vignette']],
+};
+const TWO_SIDED = new Set(['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temperature', 'tint', 'saturation']);
+
+const twoDigits = (n) => String(n).padStart(2, '0');
+const stamp = (d) => `'${[d.getFullYear() % 100, d.getMonth() + 1, d.getDate()].map(twoDigits).join(' ')}`;
+
+export function createEditScreen(root, { onClose, notify }) {
+  const $ = (s) => root.querySelector(s);
+  const canvas = $('#photo');
+  const tabs = $('#edit-tabs');
+  const chips = $('#edit-chips');
+  const slider = $('#edit-slider');
+  const saveButton = $('#save');
+  let editor = null;
+  let settings = { ...DEFAULT_SETTINGS };
+  let takenAt = new Date();
+  let tab = 'Looks';
+  let key = 'strength';
+  let queued = false;
+  let readyFile = null; // exported photo waiting for a second tap, see save()
+
+  function draw() {
+    readyFile = null;
+    saveButton.textContent = 'Save';
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      editor?.render(settings, { maxSize: PREVIEW_MAX });
+    });
+  }
+
+  function chip(label, selected, onTap) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(selected));
+    b.addEventListener('click', () => { onTap(); build(); });
+    return b;
+  }
+
+  function pickLook(id) {
+    // Looks only change color, so the first one picked also brings a little film texture.
+    if (settings.look === 'none' && id !== 'none') {
+      for (const [effect, amount] of Object.entries(FILM_START)) settings[effect] ||= amount;
+    }
+    settings.look = id;
+  }
+
+  function openTab(name) {
+    tab = name;
+    key = name === 'Looks' ? 'strength' : SLIDERS[name]?.[0][0] ?? null;
+  }
+
+  function build() {
+    const scroll = chips.scrollLeft;
+    tabs.replaceChildren(...['Looks', ...Object.keys(SLIDERS), 'Border'].map((name) => chip(name, name === tab, () => openTab(name))));
+    if (tab === 'Looks') {
+      chips.replaceChildren(...LOOKS.map((l) => chip(l.name, settings.look === l.id, () => { pickLook(l.id); draw(); })));
+    } else if (tab === 'Border') {
+      chips.replaceChildren(
+        chip('Date stamp', settings.dateStamp !== '', () => { settings.dateStamp = settings.dateStamp ? '' : stamp(takenAt); draw(); }),
+        ...BORDERS.map((b) => chip(b.name, settings.border === b.id, () => { settings.border = b.id; draw(); })),
+      );
+    } else {
+      chips.replaceChildren(...SLIDERS[tab].map(([id, label]) => chip(settings[id] ? `${label} •` : label, key === id, () => { key = id; })));
+    }
+    chips.scrollLeft = scroll;
+    const usable = key !== null && !(tab === 'Looks' && settings.look === 'none');
+    slider.style.visibility = usable ? 'visible' : 'hidden';
+    if (usable) {
+      slider.min = TWO_SIDED.has(key) ? -100 : 0;
+      slider.value = Math.round(settings[key] * 100);
+      slider.setAttribute('aria-label', key === 'strength' ? 'Look strength' : SLIDERS[tab].find(([id]) => id === key)[1]);
+    }
+  }
+
+  slider.addEventListener('input', () => { settings[key] = slider.value / 100; draw(); });
+  slider.addEventListener('change', build);
+
+  async function save() {
+    saveButton.disabled = true;
+    try {
+      if (!readyFile) {
+        saveButton.textContent = 'Saving…';
+        const blob = await editor.exportBlob(settings, { quality: JPEG_QUALITY, maxSize: EXPORT_MAX });
+        readyFile = new File([blob], `lineup-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      }
+      if (navigator.canShare?.({ files: [readyFile] })) {
+        await navigator.share({ files: [readyFile] });
+      } else {
+        const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(readyFile), download: readyFile.name });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), URL_LIFETIME_MS);
+      }
+      saveButton.textContent = 'Save';
+    } catch (err) {
+      saveButton.textContent = 'Save';
+      if (err.name === 'NotAllowedError' && readyFile) {
+        // Safari only opens the share sheet soon after a tap; a slow export can use that time up.
+        saveButton.textContent = 'Tap to save';
+      } else if (err.name !== 'AbortError') {
+        notify("Couldn't save the photo. Try again.");
+      }
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
+
+  function close() {
+    root.hidden = true;
+    readyFile = null;
+    onClose();
+  }
+  saveButton.addEventListener('click', save);
+  $('#retake').addEventListener('click', close);
+
+  return {
+    open(source, width, height, { exposure = 0, date = new Date() } = {}) {
+      settings = { ...DEFAULT_SETTINGS, exposure };
+      takenAt = date;
+      openTab('Looks');
+      root.hidden = false;
+      editor ??= createEditor(canvas);
+      editor.setImage(source, width, height);
+      build();
+      draw();
+    },
+  };
+}

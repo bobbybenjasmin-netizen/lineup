@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film preview</title>
+<style>
+  body { margin: 0; padding: 16px; background: #55585c; color: #fff; font: 14px system-ui, sans-serif; }
+  main { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  canvas { display: block; max-width: 100%; }
+  form { display: grid; grid-template-columns: auto 180px; gap: 4px 10px; align-items: center; }
+  #sheet { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 20px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { padding: 4px 0; }
+</style>
+<p>
+  <input type="file" id="file" accept="image/*" aria-label="Choose a photo">
+  <button id="export">Export JPEG</button>
+  <button data-sheet="looks">All looks</button>
+  <button data-sheet="borders">All borders</button>
+  <button data-sheet="effects">All effects</button>
+  <span id="status"></span>
+</p>
+<main><canvas id="view"></canvas><form id="controls"></form></main>
+<div id="sheet"></div>
+<script type="module">
+  import { BORDERS, DEFAULT_SETTINGS, LOOKS, createEditor } from './index.js';
+
+  const $ = (id) => document.getElementById(id);
+  const settings = { ...DEFAULT_SETTINGS };
+  const SIGNED = ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temperature', 'tint', 'saturation'];
+  const EFFECTS = ['fade', 'grain', 'halation', 'glow', 'leak', 'dust', 'vignette'];
+  const PREVIEW_SIZE = 800;
+  const THUMB_SIZE = 420;
+
+  // A drawn scene, so nothing has to be downloaded: sky, sun, lit windows, grass, skin tones, grey steps.
+  function drawTestScene(w = 1500, h = 2000) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    const sky = x.createLinearGradient(0, 0, 0, h * 0.6);
+    sky.addColorStop(0, '#4f86b8'); sky.addColorStop(0.7, '#e9c39c'); sky.addColorStop(1, '#f6dcae');
+    x.fillStyle = sky; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#fffdf2'; x.beginPath(); x.arc(w * 0.72, h * 0.34, w * 0.07, 0, 7); x.fill();
+    x.fillStyle = '#5d6f7d'; x.beginPath(); x.moveTo(0, h * 0.5); x.lineTo(w * 0.3, h * 0.36); x.lineTo(w * 0.62, h * 0.55); x.lineTo(w, h * 0.45); x.lineTo(w, h); x.lineTo(0, h); x.fill();
+    const ground = x.createLinearGradient(0, h * 0.55, 0, h);
+    ground.addColorStop(0, '#6f8f45'); ground.addColorStop(1, '#22331c');
+    x.fillStyle = ground; x.fillRect(0, h * 0.56, w, h);
+    x.fillStyle = '#1b1a1e'; x.fillRect(w * 0.06, h * 0.42, w * 0.26, h * 0.4);
+    x.fillStyle = '#ffe9b8';
+    for (let i = 0; i < 12; i++) x.fillRect(w * (0.09 + 0.08 * (i % 3)), h * (0.45 + 0.08 * Math.floor(i / 3)), w * 0.035, h * 0.035);
+    ['#f3d3bd', '#d9a27e', '#a56a43', '#5a3423'].forEach((skin, i) => {
+      const cx = w * (0.44 + i * 0.14);
+      x.fillStyle = ['#b3262e', '#e8e4dc', '#2d4f9e', '#d9a520'][i]; x.fillRect(cx - w * 0.05, h * 0.72, w * 0.1, h * 0.12);
+      x.fillStyle = skin; x.beginPath(); x.arc(cx, h * 0.69, w * 0.045, 0, 7); x.fill();
+    });
+    for (let i = 0; i < 11; i++) { const v = Math.round(i * 25.5); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect((w * i) / 11, h * 0.95, w / 11 + 1, h * 0.05); }
+    return c;
+  }
+
+  const view = $('view');
+  const editor = createEditor(view);
+  const show = () => editor.render(settings, { maxSize: PREVIEW_SIZE });
+
+  function addControl(name, input) {
+    const label = document.createElement('label');
+    label.textContent = name; label.htmlFor = input.id = `c-${name}`;
+    input.addEventListener('input', () => { settings[name] = input.type === 'range' ? Number(input.value) : input.value; show(); });
+    $('controls').append(label, input);
+  }
+  for (const [name, list] of [['look', LOOKS], ['border', BORDERS]]) {
+    const select = document.createElement('select');
+    select.append(...list.map((o) => new Option(o.name, o.id)));
+    addControl(name, select);
+  }
+  for (const name of ['strength', ...SIGNED, ...EFFECTS]) {
+    addControl(name, Object.assign(document.createElement('input'), { type: 'range', min: SIGNED.includes(name) ? -1 : 0, max: 1, step: 0.01, value: settings[name] }));
+  }
+  addControl('dateStamp', Object.assign(document.createElement('input'), { type: 'text' }));
+  $('controls').addEventListener('submit', (e) => e.preventDefault());
+
+  const SHEETS = {
+    looks: () => LOOKS.map((l) => [l.name, { look: l.id }]),
+    borders: () => BORDERS.map((b) => [b.name, { border: b.id, dateStamp: "'26 12 15" }]),
+    effects: () => [...EFFECTS.map((n) => [n, { [n]: 1 }]), ...SIGNED.flatMap((n) => [[`${n} -1`, { [n]: -1 }], [`${n} +1`, { [n]: 1 }]])],
+  };
+  function showSheet(name) {
+    $('sheet').replaceChildren(...SHEETS[name]().map(([title, change]) => {
+      editor.render({ ...DEFAULT_SETTINGS, ...change }, { maxSize: THUMB_SIZE });
+      const copy = document.createElement('canvas');
+      copy.width = view.width; copy.height = view.height;
+      copy.getContext('2d').drawImage(view, 0, 0);
+      const figure = document.createElement('figure');
+      figure.append(copy, Object.assign(document.createElement('figcaption'), { textContent: title }));
+      return figure;
+    }));
+    show();
+  }
+  for (const b of document.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => showSheet(b.dataset.sheet));
+
+  $('file').addEventListener('change', async () => {
+    const image = new Image();
+    image.src = URL.createObjectURL($('file').files[0]);
+    try {
+      await image.decode();
+      editor.setImage(image, image.naturalWidth, image.naturalHeight);
+      show();
+      $('status').textContent = `${image.naturalWidth} x ${image.naturalHeight}`;
+    } catch (error) {
+      $('status').textContent = error.message;
+    } finally {
+      URL.revokeObjectURL(image.src);
+    }
+  });
+  $('export').addEventListener('click', async () => {
+    try {
+      const blob = await editor.exportBlob(settings);
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'lineup.jpg' });
+      link.click();
+      $('status').textContent = `Exported ${Math.round(blob.size / 1024)} KB`;
+    } catch (error) {
+      $('status').textContent = error.message;
+    }
+  });
+
+  const scene = drawTestScene();
+  editor.setImage(scene, scene.width, scene.height);
+  show();
+  window.film = { editor, view, scene, showSheet, createEditor, LOOKS, BORDERS, DEFAULT_SETTINGS }; // For automated checks.
+</script>
+</html>

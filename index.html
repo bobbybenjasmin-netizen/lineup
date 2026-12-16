@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Lineup</title>
+  <meta name="description" content="A camera that helps you line up the shot.">
+  <meta name="theme-color" content="#12110f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lineup">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="camera">
+    <header class="bar">
+      <button type="button" id="aspect" class="chip" aria-label="Change photo shape">3:4</button>
+      <button type="button" id="poses" class="chip">Poses</button>
+      <label class="chip">Import<input id="import" type="file" accept="image/*"></label>
+      <button type="button" id="flip" class="chip">Flip</button>
+    </header>
+    <div class="stage">
+      <div id="viewfinder">
+        <video id="video" playsinline muted autoplay></video>
+        <div id="pose-layer" aria-hidden="true"></div>
+        <div id="target" hidden></div>
+        <p id="guide" role="status" hidden></p>
+        <span id="zoom">1.0×</span>
+        <div class="target-actions">
+          <button type="button" id="next-shot" class="chip" hidden></button>
+          <button type="button" id="clear-target" class="chip" hidden>Clear</button>
+        </div>
+      </div>
+    </div>
+    <div id="pose-bar" hidden>
+      <p id="pose-tip"></p>
+      <button type="button" id="pose-flip" class="chip">Mirror</button>
+      <button type="button" id="pose-off" class="chip">Remove</button>
+    </div>
+    <footer class="controls">
+      <button type="button" id="auto" class="mode">Auto frame</button>
+      <button type="button" id="shutter" aria-label="Take photo"></button>
+      <button type="button" id="draw" class="mode" aria-pressed="false">Your frame</button>
+    </footer>
+    <section id="start">
+      <img src="icons/icon.svg" alt="" width="88" height="88">
+      <h1>Lineup</h1>
+      <p id="start-text">Finds a good shot in front of you, then guides you into it. Photos stay on your phone.</p>
+      <button type="button" id="start-button" class="primary">Open camera</button>
+    </section>
+  </main>
+
+  <section id="edit" aria-label="Edit photo" hidden>
+    <header class="bar">
+      <button type="button" id="retake" class="chip">Back</button>
+      <button type="button" id="save" class="primary">Save</button>
+    </header>
+    <div class="photo-stage"><canvas id="photo"></canvas></div>
+    <div class="editor">
+      <input id="edit-slider" type="range" min="0" max="100" value="0">
+      <div id="edit-chips" class="row"></div>
+      <div id="edit-tabs" class="row"></div>
+    </div>
+  </section>
+
+  <dialog id="pose-sheet" aria-label="Poses">
+    <header class="bar"><h2>Poses</h2><button type="button" id="pose-close" class="chip">Close</button></header>
+    <div id="pose-categories" class="row"></div>
+    <div id="pose-grid"></div>
+  </dialog>
+  <p id="toast" role="status" hidden></p>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
