@@ -30,7 +30,7 @@ const camera = new Camera(video);
 const trackCanvas = document.createElement('canvas');
 const scanCanvas = document.createElement('canvas');
 
-let aspectName = '3:4';
+let aspectName = '9:16';
 let zoom = 1;
 let target = null; // { tracker, exposure, box, step, dot, lostSince, autoZoom }
 let shots = [];
@@ -269,6 +269,7 @@ $('#draw').addEventListener('click', () => {
 function showPose() {
   poseLayer.innerHTML = pose ? renderPose(pose.id, { color: '#ffffff', opacity: 0.85, mirror: poseMirrored }) : '';
   $('#pose-bar').hidden = !pose;
+  $('#poses').setAttribute('aria-pressed', String(pose !== null));
   $('#pose-tip').textContent = pose ? `${pose.name}: ${pose.tip}` : '';
 }
 
@@ -331,6 +332,7 @@ const edit = createEditScreen($('#edit'), { onClose: () => { editing = false; re
 function openEditor(...args) {
   try {
     editing = true;
+    $('#toast').hidden = true;
     edit.open(...args);
   } catch {
     editing = false;
@@ -342,7 +344,8 @@ function openEditor(...args) {
 shutter.addEventListener('click', () => {
   if (!camera.ready) return;
   const photo = camera.draw(document.createElement('canvas'), rect(), Infinity, camera.mirrored);
-  const exposure = target?.exposure ?? 0;
+  // Only brighten: darkening a finished photo turns blown highlights gray.
+  const exposure = Math.max(0, target?.exposure ?? 0);
   clearTarget();
   openEditor(photo, photo.width, photo.height, { exposure });
 });
@@ -360,12 +363,16 @@ $('#import').addEventListener('change', async (e) => {
   }
 });
 
+function setAspect(name) {
+  aspectName = name;
+  $('#aspect').textContent = name;
+  $('#camera').dataset.aspect = name;
+  finderEl.style.setProperty('--aspect', ASPECTS[name]);
+}
 $('#aspect').addEventListener('click', () => {
   const names = Object.keys(ASPECTS);
-  aspectName = names[(names.indexOf(aspectName) + 1) % names.length];
   clearTarget();
-  $('#aspect').textContent = aspectName;
-  finderEl.style.setProperty('--aspect', ASPECTS[aspectName]);
+  setAspect(names[(names.indexOf(aspectName) + 1) % names.length]);
 });
 $('#flip').addEventListener('click', () => { clearTarget(); startCamera(camera.mirrored ? 'environment' : 'user'); });
 $('#auto').addEventListener('click', autoFrame);
@@ -377,5 +384,6 @@ $('#start-button').textContent = 'Open camera';
 $('#start-button').disabled = false;
 
 steerEl.style.setProperty('--ring', `${RING_RADIUS * 200}%`);
+setAspect(aspectName);
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => notify('Offline use is not available.'));

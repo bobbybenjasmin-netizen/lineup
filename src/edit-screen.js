@@ -5,6 +5,9 @@ const JPEG_QUALITY = 0.93;
 // iPhone Safari refuses canvases above about 16.7 megapixels, so imports are scaled to fit.
 const EXPORT_MAX = 4032;
 const FILM_START = { grain: 0.25, halation: 0.2 };
+const THUMB_WIDTH = 120;
+const THUMB_HEIGHT = 150;
+const THUMB_RENDER_MAX = 270; // long side that still covers a thumbnail for a 9:16 photo
 const URL_LIFETIME_MS = 10_000;
 
 const SLIDERS = {
@@ -29,6 +32,7 @@ export function createEditScreen(root, { onClose, notify }) {
   let takenAt = new Date();
   let tab = 'Looks';
   let key = 'strength';
+  const thumbs = new Map(); // look id -> canvas
   let queued = false;
   let readyFile = null; // exported photo waiting for a second tap, see save()
 
@@ -61,6 +65,35 @@ export function createEditScreen(root, { onClose, notify }) {
     settings.look = id;
   }
 
+  /** One small preview per look. Each is copied right after drawing, as WebGL may clear its canvas later. */
+  function drawThumbs() {
+    for (const { id } of LOOKS) {
+      editor.render({ ...settings, look: id }, { maxSize: THUMB_RENDER_MAX });
+      const thumb = Object.assign(document.createElement('canvas'), { width: THUMB_WIDTH, height: THUMB_HEIGHT });
+      const scale = Math.max(THUMB_WIDTH / canvas.width, THUMB_HEIGHT / canvas.height);
+      const w = canvas.width * scale;
+      const h = canvas.height * scale;
+      thumb.getContext('2d').drawImage(canvas, (THUMB_WIDTH - w) / 2, (THUMB_HEIGHT - h) / 2, w, h);
+      thumbs.set(id, thumb);
+    }
+  }
+
+  function lookCard(look) {
+    const b = chip('', settings.look === look.id, () => { pickLook(look.id); draw(); });
+    b.className = 'look';
+    b.append(thumbs.get(look.id), Object.assign(document.createElement('span'), { textContent: look.name }));
+    return b;
+  }
+
+  function showLevel() {
+    $('#edit-value').textContent = slider.value;
+    const span = slider.max - slider.min;
+    const at = (v) => ((v - slider.min) / span) * 100;
+    // The filled part starts at zero, which is the middle for two-sided sliders.
+    slider.style.setProperty('--from', `${Math.min(at(0), at(slider.value))}%`);
+    slider.style.setProperty('--to', `${Math.max(at(0), at(slider.value))}%`);
+  }
+
   function openTab(name) {
     tab = name;
     key = name === 'Looks' ? 'strength' : SLIDERS[name]?.[0][0] ?? null;
@@ -70,7 +103,7 @@ export function createEditScreen(root, { onClose, notify }) {
     const scroll = chips.scrollLeft;
     tabs.replaceChildren(...['Looks', ...Object.keys(SLIDERS), 'Border'].map((name) => chip(name, name === tab, () => openTab(name))));
     if (tab === 'Looks') {
-      chips.replaceChildren(...LOOKS.map((l) => chip(l.name, settings.look === l.id, () => { pickLook(l.id); draw(); })));
+      chips.replaceChildren(...LOOKS.map(lookCard));
     } else if (tab === 'Border') {
       chips.replaceChildren(
         chip('Date stamp', settings.dateStamp !== '', () => { settings.dateStamp = settings.dateStamp ? '' : stamp(takenAt); draw(); }),
@@ -81,15 +114,16 @@ export function createEditScreen(root, { onClose, notify }) {
     }
     chips.scrollLeft = scroll;
     const usable = key !== null && !(tab === 'Looks' && settings.look === 'none');
-    slider.style.visibility = usable ? 'visible' : 'hidden';
+    $('#edit-level').style.visibility = usable ? 'visible' : 'hidden';
     if (usable) {
       slider.min = TWO_SIDED.has(key) ? -100 : 0;
       slider.value = Math.round(settings[key] * 100);
+      showLevel();
       slider.setAttribute('aria-label', key === 'strength' ? 'Look strength' : SLIDERS[tab].find(([id]) => id === key)[1]);
     }
   }
 
-  slider.addEventListener('input', () => { settings[key] = slider.value / 100; draw(); });
+  slider.addEventListener('input', () => { settings[key] = slider.value / 100; showLevel(); draw(); });
   slider.addEventListener('change', build);
 
   async function save() {
@@ -137,6 +171,7 @@ export function createEditScreen(root, { onClose, notify }) {
       root.hidden = false;
       editor ??= createEditor(canvas);
       editor.setImage(source, width, height);
+      drawThumbs();
       build();
       draw();
     },

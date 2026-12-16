@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Lineup</title>
   <meta name="description" content="A camera that helps you line up the shot.">
-  <meta name="theme-color" content="#12110f">
+  <meta name="theme-color" content="#0b0b0c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Lineup">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,12 +16,6 @@
 </head>
 <body>
   <main id="camera">
-    <header class="bar">
-      <button type="button" id="aspect" class="chip" aria-label="Change photo shape">3:4</button>
-      <button type="button" id="poses" class="chip">Poses</button>
-      <label class="chip">Import<input id="import" type="file" accept="image/*"></label>
-      <button type="button" id="flip" class="chip">Flip</button>
-    </header>
     <div class="stage">
       <div id="viewfinder">
         <video id="video" playsinline muted autoplay></video>
@@ -31,28 +25,40 @@
           <div id="ring"><svg id="arrow" viewBox="-50 -50 100 100"><path d="M64-15 86 0 64 15" /></svg></div>
           <div id="dot"></div>
         </div>
-        <p id="guide" role="status" hidden></p>
-        <span id="zoom">1.0×</span>
-        <div class="target-actions">
-          <button type="button" id="next-shot" class="chip" hidden></button>
-          <button type="button" id="clear-target" class="chip" hidden>Clear</button>
-        </div>
       </div>
     </div>
-    <div id="pose-bar" hidden>
-      <p id="pose-tip"></p>
-      <button type="button" id="pose-flip" class="chip">Mirror</button>
-      <button type="button" id="pose-off" class="chip">Remove</button>
-    </div>
-    <footer class="controls">
-      <button type="button" id="auto" class="mode">Auto frame</button>
-      <button type="button" id="shutter" aria-label="Take photo"></button>
-      <button type="button" id="draw" class="mode" aria-pressed="false">Your frame</button>
+    <p id="guide" class="glass" role="status" hidden></p>
+    <header class="top">
+      <button type="button" id="aspect" class="chip glass" aria-label="Change photo shape"></button>
+      <span id="zoom" class="chip glass">1.0×</span>
+    </header>
+    <footer class="dock">
+      <div class="target-actions">
+        <button type="button" id="next-shot" class="chip glass" hidden></button>
+        <button type="button" id="clear-target" class="chip glass" hidden>Clear</button>
+      </div>
+      <div id="pose-bar" class="glass" hidden>
+        <p id="pose-tip"></p>
+        <button type="button" id="pose-flip" class="chip">Mirror</button>
+        <button type="button" id="pose-off" class="chip">Remove</button>
+      </div>
+      <div class="modes glass">
+        <button type="button" id="auto">Auto frame</button>
+        <button type="button" id="draw" aria-pressed="false">Your frame</button>
+        <button type="button" id="poses" aria-pressed="false">Poses</button>
+      </div>
+      <div class="controls">
+        <label class="round glass"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.2-5 3.3 3 3-3 5 4.6"/></svg><input id="import" type="file" accept="image/*" aria-label="Import a photo"></label>
+        <button type="button" id="shutter" aria-label="Take photo"></button>
+        <button type="button" id="flip" class="round glass" aria-label="Switch camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14.3 4l1.7-2m0 5v-5h-5"/></svg></button>
+      </div>
     </footer>
     <section id="start">
-      <img src="icons/icon.svg" alt="" width="88" height="88">
-      <h1>Lineup</h1>
-      <p id="start-text">Finds a good shot in front of you, then guides you into it. Photos stay on your phone.</p>
+      <div class="intro">
+        <img src="icons/icon.svg" alt="" width="104" height="104">
+        <h1>Lineup</h1>
+        <p id="start-text">Finds a good shot in front of you, then guides you into it. Photos stay on your phone.</p>
+      </div>
       <button type="button" id="start-button" class="primary" disabled>Loading…</button>
     </section>
   </main>
@@ -64,7 +70,7 @@
     </header>
     <div class="photo-stage"><canvas id="photo"></canvas></div>
     <div class="editor">
-      <input id="edit-slider" type="range" min="0" max="100" value="0">
+      <div id="edit-level"><input id="edit-slider" type="range" min="0" max="100" value="0"><output id="edit-value"></output></div>
       <div id="edit-chips" class="row"></div>
       <div id="edit-tabs" class="row"></div>
     </div>
