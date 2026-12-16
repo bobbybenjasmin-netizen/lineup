@@ -347,6 +347,9 @@ $('#auto').addEventListener('click', autoFrame);
 $('#clear-target').addEventListener('click', clearTarget);
 $('#next-shot').addEventListener('click', () => { shotIndex = (shotIndex + 1) % shots.length; useShot(); });
 $('#start-button').addEventListener('click', () => startCamera());
+// The page shows before this code has loaded, and a tap before now would be lost.
+$('#start-button').textContent = 'Open camera';
+$('#start-button').disabled = false;
 
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => notify('Offline use is not available.'));

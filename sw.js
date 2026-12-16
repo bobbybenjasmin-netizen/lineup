@@ -1,5 +1,6 @@
-// Offline support. App files come from the network first so updates arrive; vendor files never change.
-const CACHE = 'lineup-v1';
+// Opens the app from its saved copy, so it starts at once on a weak signal or none.
+// Change CACHE with every release: that is what makes phones fetch the new files, all together.
+const CACHE = 'lineup-v2';
 const FILES = [
   './', 'style.css', 'app.webmanifest', 'icons/icon.svg', 'icons/icon-180.png',
   'src/app.js', 'src/camera.js', 'src/contracts.js', 'src/edit-screen.js', 'src/view.js',
@@ -12,7 +13,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
@@ -20,22 +21,8 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
-async function networkFirst(request) {
-  const cache = await caches.open(CACHE);
-  try {
-    const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
-    return response;
-  } catch {
-    return (await cache.match(request, { ignoreSearch: true })) ?? Response.error();
-  }
-}
-async function cacheFirst(request) {
-  return (await caches.match(request)) ?? networkFirst(request);
-}
-
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
-  e.respondWith(url.pathname.includes('/vendor/') ? cacheFirst(e.request) : networkFirst(e.request));
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(e.request)));
 });
