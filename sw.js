@@ -1,9 +1,9 @@
 // Opens the app from its saved copy, so it starts at once on a weak signal or none.
 // Change CACHE with every release: that is what makes phones fetch the new files, all together.
-const CACHE = 'lineup-v2';
+const CACHE = 'lineup-v3';
 const FILES = [
   './', 'style.css', 'app.webmanifest', 'icons/icon.svg', 'icons/icon-180.png',
-  'src/app.js', 'src/camera.js', 'src/contracts.js', 'src/edit-screen.js', 'src/view.js',
+  'src/app.js', 'src/camera.js', 'src/contracts.js', 'src/edit-screen.js', 'src/steer.js', 'src/view.js',
   'src/poses/index.js',
   'src/film/index.js', 'src/film/layout.js', 'src/film/looks.js', 'src/film/shaders.js', 'src/film/stamp.js',
   'src/finder/index.js', 'src/finder/compose.js', 'src/finder/detect.js', 'src/finder/guidance.js', 'src/finder/pixels.js', 'src/finder/tracker.js',

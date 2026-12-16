@@ -25,9 +25,15 @@ button:disabled { opacity: .5; }
 #viewfinder.scanning::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 42%, #ffb22455 50%, transparent 58%) 0 0 / 100% 220%; animation: scan 1.3s linear infinite; }
 @keyframes scan { from { background-position: 0 100%; } to { background-position: 0 0; } }
 
-#target { position: absolute; pointer-events: none; border: 2px solid var(--mark); border-radius: 4px; box-shadow: 0 0 0 200vmax #0006; }
-#target.aligned { border-color: var(--locked); border-width: 4px; box-shadow: none; }
+#target { position: absolute; pointer-events: none; border: 2px solid #fffc; border-radius: 4px; }
 #target.lost { border-style: dashed; opacity: .6; }
+#steer { position: absolute; inset: 0; pointer-events: none; color: var(--mark); }
+#steer[data-step="ready"] { color: var(--locked); }
+#ring { position: absolute; left: 50%; top: 50%; width: var(--ring); aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #0006, inset 0 0 0 1px #0006; }
+#steer:not([data-step="aim"]) #ring { border-color: currentColor; }
+#arrow { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px #000a); }
+#steer:not([data-step="aim"]) #arrow { display: none; }
+#dot { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: currentColor; border: 3px solid #fff; box-shadow: 0 0 5px #000a; }
 #guide { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 20px; background: #12110fd9; font-weight: 600; white-space: nowrap; pointer-events: none; }
 #zoom { position: absolute; left: 12px; bottom: 12px; padding: 5px 10px; border-radius: 14px; background: #12110fb3; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .target-actions { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 8px; }

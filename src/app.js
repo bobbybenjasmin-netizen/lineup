@@ -2,6 +2,7 @@ import { ASPECTS } from './contracts.js';
 import { Camera } from './camera.js';
 import { viewRect, frameToView, viewToFrame, dragBox, growBox } from './view.js';
 import { initFinder, findShots, createTracker, getGuidance } from './finder/index.js';
+import { RING_RADIUS, nextStep, turnAngle } from './steer.js';
 import { POSES, CATEGORIES, renderPose } from './poses/index.js';
 import { createEditScreen } from './edit-screen.js';
 
@@ -11,8 +12,9 @@ const TRACK_INTERVAL_MS = 40;
 const TRACK_WIDTH = 240;
 const SCAN_WIDTH = 640;
 const LOST_TIMEOUT_MS = 4000;
-const AUTO_ZOOM_CENTRED = 0.12; // only zoom once roughly centred, or the box would leave the view
 const AUTO_ZOOM_EASE = 0.18;
+const DOT_EASE = 0.45; // smooths hand shake without visible lag
+const DOT_MARGIN = 0.06; // keeps the dot in sight when the shot is off screen
 const TOAST_MS = 3500;
 const FULL = { x: 0, y: 0, w: 1, h: 1 };
 
@@ -21,6 +23,7 @@ const finderEl = $('#viewfinder');
 const video = $('#video');
 const targetEl = $('#target');
 const guideEl = $('#guide');
+const steerEl = $('#steer');
 const shutter = $('#shutter');
 const poseLayer = $('#pose-layer');
 const camera = new Camera(video);
@@ -29,7 +32,7 @@ const scanCanvas = document.createElement('canvas');
 
 let aspectName = '3:4';
 let zoom = 1;
-let target = null; // { tracker, exposure, box, aligned, lostSince, autoZoom }
+let target = null; // { tracker, exposure, box, step, dot, lostSince, autoZoom }
 let shots = [];
 let shotIndex = 0;
 let drawing = false;
@@ -72,6 +75,7 @@ function clearTarget() {
   target = null;
   targetEl.hidden = true;
   targetEl.className = '';
+  steerEl.hidden = true;
   shutter.classList.remove('aligned');
   $('#clear-target').hidden = true;
   $('#next-shot').hidden = true;
@@ -84,7 +88,7 @@ function setTarget(box, exposure = 0) {
   const reachable = growBox(box, Math.min(1, zoom / MAX_ZOOM));
   const frameBox = viewToFrame(reachable, rect(), camera.mirrored);
   camera.draw(trackCanvas, FULL, TRACK_WIDTH);
-  target = { tracker: createTracker(trackCanvas, frameBox), exposure, box: frameBox, aligned: false, lostSince: 0, autoZoom: true };
+  target = { tracker: createTracker(trackCanvas, frameBox), exposure, box: frameBox, step: 'aim', dot: null, lostSince: 0, autoZoom: true };
   $('#clear-target').hidden = false;
 }
 
@@ -96,20 +100,41 @@ function showTarget(now) {
       notify('Lost the frame. Scan again.');
       return;
     }
-    target.aligned = false;
+    target.step = 'aim';
     setGuide('Point back at the scene');
   } else {
-    const guidance = getGuidance(box, { wasAligned: target.aligned });
-    target.aligned = guidance.aligned;
-    setGuide(guidance.text);
-    if (target.autoZoom && Math.hypot(guidance.dx, guidance.dy) < AUTO_ZOOM_CENTRED) {
-      setZoom(zoom + (zoom * guidance.zoom - zoom) * AUTO_ZOOM_EASE);
-    }
+    const guidance = getGuidance(box);
+    const aspect = ASPECTS[aspectName];
+    target.step = nextStep(guidance, aspect, target.step);
+    if (target.step === 'zoom' && target.autoZoom) setZoom(zoom + (zoom * guidance.zoom - zoom) * AUTO_ZOOM_EASE);
+    setGuide(stepText(guidance.zoom));
+    placeDot(guidance, aspect);
   }
   placeTarget(box);
-  targetEl.classList.toggle('aligned', target.aligned);
+  const ready = target.step === 'ready';
   targetEl.classList.toggle('lost', target.lostSince > 0);
-  shutter.classList.toggle('aligned', target.aligned);
+  steerEl.hidden = target.lostSince > 0;
+  steerEl.dataset.step = target.step;
+  shutter.classList.toggle('aligned', ready);
+}
+
+function stepText(zoomNeeded) {
+  if (target.step === 'aim') return 'Turn your phone: dot into circle';
+  if (target.step === 'ready') return 'Take it';
+  if (zoomNeeded > 1 && zoom >= MAX_ZOOM) return 'Step closer';
+  if (zoomNeeded < 1 && zoom <= 1) return 'Step back';
+  if (target.autoZoom) return 'Hold still, zooming';
+  return zoomNeeded > 1 ? 'Pinch to zoom in' : 'Pinch to zoom out';
+}
+
+function placeDot(guidance, aspect) {
+  const dot = { x: 0.5 + guidance.dx, y: 0.5 + guidance.dy };
+  target.dot = target.dot
+    ? { x: target.dot.x + (dot.x - target.dot.x) * DOT_EASE, y: target.dot.y + (dot.y - target.dot.y) * DOT_EASE }
+    : dot;
+  const onScreen = (v) => `${Math.min(1 - DOT_MARGIN, Math.max(DOT_MARGIN, v)) * 100}%`;
+  Object.assign($('#dot').style, { left: onScreen(target.dot.x), top: onScreen(target.dot.y) });
+  $('#arrow').style.transform = `rotate(${turnAngle(guidance, aspect)}deg)`;
 }
 
 function loop(now) {
@@ -351,5 +376,6 @@ $('#start-button').addEventListener('click', () => startCamera());
 $('#start-button').textContent = 'Open camera';
 $('#start-button').disabled = false;
 
+steerEl.style.setProperty('--ring', `${RING_RADIUS * 200}%`);
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => notify('Offline use is not available.'));
